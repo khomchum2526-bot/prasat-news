@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ข่าวประชาสัมพันธ์ โรงพยาบาลปราสาท</title>
+<style>
+body{font-family:'Noto Sans Thai',sans-serif;margin:0;background:#f3f8f7;color:#12302e}
+header{background:#0b6e66;color:#fff;padding:16px;font-size:1.2rem}
+main{max-width:560px;margin:auto;padding:12px}
+article{background:#fff;border-radius:8px;padding:12px;margin-bottom:12px}
+article.pin{border-left:5px solid #e0a100}
+h2{font-size:1.05rem;margin:0 0 4px}p{white-space:pre-wrap}
+img{width:100%;border-radius:4px}a{color:#0b6e66}
+</style></head><body>
+<header>ข่าวประชาสัมพันธ์</header>
+<main id="list">กำลังโหลด…</main>
+<script>
+const API = 'ใส่ URL /exec ของ Web App';
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+fetch(API + '?action=getNews').then(r => r.json()).then(news => {
+  const list = document.getElementById('list');
+  list.textContent = news.length ? '' : 'ยังไม่มีข่าวในขณะนี้';
+  news.forEach(n => {
+    const a = el('article'), link = el('a', n.fileType === 'application/pdf' ? 'เปิดเอกสาร PDF' : 'ดูภาพเต็ม');
+    if (n.pinned) a.className = 'pin';
+    link.href = 'https://drive.google.com/file/d/' + encodeURIComponent(n.fileId) + '/view';
+    a.append(el('h2', n.title), el('small', n.category), el('p', n.detail));
+    if (n.fileType !== 'application/pdf') {
+      const img = el('img'); img.alt = n.title;
+      img.src = 'https://drive.google.com/thumbnail?sz=w1000&id=' + encodeURIComponent(n.fileId);
+      a.append(img);
+    }
+    a.append(link); list.append(a);
+  });
+}).catch(() => document.getElementById('list').textContent = 'โหลดข่าวไม่สำเร็จ กรุณาเปิดใหม่อีกครั้ง');
+</script></body></html>
