@@ -13,7 +13,7 @@ img{width:100%;border-radius:4px}a{color:#0b6e66}
 <header>ข่าวประชาสัมพันธ์</header>
 <main id="list">กำลังโหลด…</main>
 <script>
-const API = 'ใส่ URL /exec ของ Web App';
+const API = 'https://script.google.com/macros/s/AKfycbxqKnXpnBXI1OOdwD_ZgyLrRUkUBjxEpwV5e8Th_UgtD58W4Z7KnY9yGk-kUqLjLgkuFw/exec';
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
 fetch(API + '?action=getNews').then(r => r.json()).then(news => {
   const list = document.getElementById('list');
