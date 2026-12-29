@@ -20,12 +20,21 @@ li{margin-bottom:8px}li button{margin:0 0 0 8px;padding:2px 10px}
 <label><input id="pinned" type="checkbox"> ปักหมุด</label>
 <button id="save">เผยแพร่</button>
 <h2>ข่าวทั้งหมด</h2><ul id="list"></ul>
+<h2>การจองห้อง</h2><button id="reload">โหลดใหม่</button><ul id="books"></ul>
+<h2>ประเภทห้อง</h2>
+<label>รหัส (เช่น VIP1)<input id="tid" maxlength="20"></label><label>ชื่อ<input id="tname"></label>
+<label>ราคา/คืน<input id="tprice" type="number" min="0"></label><label>รายละเอียด<input id="tdetail"></label>
+<label><input id="tactive" type="checkbox" checked> เปิดให้จอง</label><button id="saveType">บันทึกประเภท</button>
+<h2>ห้อง</h2>
+<label>เลขห้อง<input id="rid" maxlength="20"></label><label>ประเภท<select id="rtype"></select></label>
+<label><input id="ractive" type="checkbox" checked> เปิดใช้งาน</label><button id="saveRoom">บันทึกห้อง</button>
+<p id="rooms"></p>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 let session;
 const say = t => $('msg').textContent = t;
-const API = 'https://script.google.com/macros/s/AKfycbwErxxCqnnitSp3bHVTDQL1xjK4ilA6QDNSZja7Oog8wMbyx9U3DhmGlS6sL86satmgOQ/exec';
+const API = 'ใส่ URL /exec ของ Web App';
 function call(fn, done, ...args) {
   fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }) })
     .then(r => r.json())
@@ -42,7 +51,7 @@ function show(list) {
     return li;
   }));
 }
-call('login', s => { session = s; say(''); $('app').hidden = false; call('listNews', show, s); }, new URLSearchParams(location.search).get('t'));
+call('login', s => { session = s; say(''); $('app').hidden = false; call('listNews', show, s); call('staffData', staff, s); }, new URLSearchParams(location.search).get('t'));
 $('save').onclick = () => {
   const f = $('file').files[0];
   if (!$('title').value.trim() || !f) return say('กรุณากรอกหัวข้อและเลือกไฟล์');
@@ -57,4 +66,31 @@ $('save').onclick = () => {
   };
   r.readAsDataURL(f);
 };
+function staff(d) {
+  say('');
+  const tn = id => (d.types.find(t => t.id === id) || {}).name || id;
+  $('rtype').replaceChildren(...d.types.map(t => new Option(t.name, t.id)));
+  $('rooms').textContent = d.rooms.map(r => r.id + ' (' + tn(r.typeId) + (r.active ? '' : ', ปิด') + ')').join(', ');
+  $('books').replaceChildren(...d.bookings.map(b => {
+    const li = document.createElement('li');
+    li.textContent = [b.name, b.phone, tn(b.typeId), b.checkIn + ' ถึง ' + b.checkOut, b.status, b.roomId, b.note].filter(Boolean).join(' | ');
+    const room = document.createElement('select');
+    const add = (text, action) => {
+      const x = document.createElement('button'); x.textContent = text;
+      x.onclick = () => confirm(text + ' ?') && call('setBooking', staff, session, b.id, action, room.value, b.updatedAt);
+      li.append(x);
+    };
+    if (b.status === 'รอยืนยัน') {
+      room.append(new Option('เลือกห้อง', ''), ...d.rooms.filter(r => r.active && r.typeId === b.typeId).map(r => new Option(r.id)));
+      li.append(room); add('ยืนยัน', 'confirm'); add('ไม่อนุมัติ', 'reject');
+    } else if (b.status === 'ยืนยันแล้ว') { add('เข้าพัก', 'checkin'); add('ยกเลิก', 'cancel'); }
+    else if (b.status === 'เข้าพัก') add('ออกจากห้อง', 'checkout');
+    return li;
+  }));
+}
+$('reload').onclick = () => call('staffData', staff, session);
+$('saveType').onclick = () => call('saveRoomType', d => { staff(d); say('บันทึกแล้ว'); }, session,
+  { id: $('tid').value.trim(), name: $('tname').value, price: $('tprice').value, detail: $('tdetail').value, active: $('tactive').checked });
+$('saveRoom').onclick = () => call('saveRoom', d => { staff(d); say('บันทึกแล้ว'); }, session,
+  { id: $('rid').value.trim(), typeId: $('rtype').value, active: $('ractive').checked });
 </script></body></html>
