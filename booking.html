@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จองห้องพิเศษ โรงพยาบาลปราสาท</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+body{font:16px/1.6 'Noto Sans Thai',sans-serif;margin:0;background:#f2f7f6;color:#102a29}
+header{background:linear-gradient(135deg,#0b6e66,#12a08f);color:#fff;padding:20px;font-size:1.3rem}
+main{max-width:560px;margin:auto;padding:12px}
+section,li{background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;list-style:none}
+ul{padding:0}label{display:block;margin-bottom:10px}
+input,select,textarea,button{font:inherit;box-sizing:border-box;border:1px solid #cfe0de;border-radius:10px;padding:8px}
+input:not([type=checkbox]),select,textarea{width:100%}
+button{background:#0b6e66;color:#fff;margin-right:8px}
+#msg{color:#a33a12;font-weight:600}
+</style></head><body>
+<header>จองห้องพิเศษ (VIP)</header><main>
+<p id="msg" role="status">กำลังโหลด…</p>
+<section id="reg" hidden><h3>ข้อมูลผู้จอง</h3>
+<label>ชื่อ-สกุล<input id="fullName" maxlength="100" autocomplete="name"></label>
+<label>เบอร์โทร<input id="phone" type="tel" maxlength="15" autocomplete="tel"></label>
+<label id="consentRow"><input id="consent" type="checkbox"> ยินยอมให้โรงพยาบาลใช้ชื่อและเบอร์โทรเพื่อจองห้องและติดต่อกลับ</label>
+<button id="saveUser">บันทึกข้อมูล</button></section>
+<section id="book" hidden><h3 id="formTitle">จองห้อง</h3>
+<label>ประเภทห้อง<select id="typeId"></select></label>
+<label>วันเข้าพัก<input id="checkIn" type="date"></label>
+<label>วันออก (โดยประมาณ)<input id="checkOut" type="date"></label>
+<label>หมายเหตุ<textarea id="note" maxlength="300"></textarea></label>
+<button id="saveBook">ส่งคำขอจอง</button><button id="reset" hidden>เลิกแก้ไข</button></section>
+<ul id="list"></ul></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxqKnXpnBXI1OOdwD_ZgyLrRUkUBjxEpwV5e8Th_UgtD58W4Z7KnY9yGk-kUqLjLgkuFw/exec';
+const LIFF_ID = 'ใส่ LIFF ID';
+const $ = id => document.getElementById(id);
+let editId = '', types = [], busy = false;
+
+async function call(fn, ...args) {
+  if (busy) return;
+  busy = true; $('msg').textContent = 'กำลังดำเนินการ…';
+  try {
+    const r = await (await fetch(API, { method: 'POST',
+      body: JSON.stringify({ fn, args: [liff.getIDToken(), ...args] }) })).json();
+    if (!r.ok) throw new Error(r.error);
+    render(r.data);
+    $('msg').textContent = fn === 'myData' ? '' : 'บันทึกแล้ว';
+    return true;
+  } catch (e) { $('msg').textContent = e.message; }
+  finally { busy = false; }
+}
+function button(text, click) {
+  const b = document.createElement('button'); b.textContent = text; b.onclick = click; return b;
+}
+function edit(b) {
+  editId = b ? b.id : '';
+  ['typeId','checkIn','checkOut','note'].forEach(k => $(k).value = b ? b[k] : '');
+  $('formTitle').textContent = b ? 'แก้ไขการจอง' : 'จองห้อง';
+  $('reset').hidden = !b;
+}
+function render(d) {
+  types = d.types;
+  $('reg').hidden = false; $('book').hidden = !d.user;
+  $('consentRow').hidden = !!d.user;
+  if (d.user) { $('fullName').value = d.user.fullName; $('phone').value = d.user.phone; }
+  const chosen = $('typeId').value;
+  $('typeId').replaceChildren(new Option('เลือกประเภทห้อง', ''),
+    ...types.map(t => new Option(t.name + ' (' + t.price + ' บาท/คืน)', t.id)));
+  $('typeId').value = chosen;
+  $('list').replaceChildren(...d.bookings.map(b => {
+    const li = document.createElement('li'), t = types.find(x => x.id === b.typeId);
+    li.textContent = (t ? t.name : 'ห้องพิเศษ') + ' | ' + b.checkIn + ' ถึง ' + b.checkOut + ' | ' + b.status + ' ';
+    if (b.status === 'รอยืนยัน') li.append(
+      button('แก้ไข', () => { edit(b); $('book').scrollIntoView(); }),
+      button('ยกเลิก', () => call('cancelBooking', b.id)));
+    return li;
+  }));
+}
+$('saveUser').onclick = () => call('register', { fullName: $('fullName').value, phone: $('phone').value, consent: $('consent').checked });
+$('saveBook').onclick = async () => {
+  const d = { id: editId };
+  ['typeId','checkIn','checkOut','note'].forEach(k => d[k] = $(k).value);
+  if (await call('saveBooking', d)) edit();
+};
+$('reset').onclick = () => edit();
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+$('checkIn').min = $('checkOut').min = day;
+liff.init({ liffId: LIFF_ID })
+  .then(() => liff.isLoggedIn() ? call('myData') : liff.login({ redirectUri: location.href }))
+  .catch(() => $('msg').textContent = 'เปิดระบบไม่สำเร็จ กรุณาเปิดจาก LINE อีกครั้ง');
+</script></body></html>
